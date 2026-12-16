@@ -338,7 +338,7 @@ function cwdhistory_popup(rl_buffer) -- luacheck: no global
         return
     end
 
-    value = value:gsub(" *$", "").."\\"
+    value = path.normalise(value:gsub(" *$", "").."\\")
 
     rl_buffer:beginundogroup()
     rl_buffer:remove(1, -1)
