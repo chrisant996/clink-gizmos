@@ -69,6 +69,11 @@
 --      fzf.height              Height to use for the fzf --height flag.  (See
 --                              fzf documentation on --height.)
 --
+--      fzf.auto_config_icons   Automatically adjusts several config environment
+--                              variables for FZF and DIRX based on whether the
+--                              matchicons.enable setting is enabled (from the
+--                              matchicons.lua script in the clink-gizmos repo).
+--
 --
 -- Optional:  You can set the following environment variables to customize the
 -- behavior:
@@ -114,6 +119,11 @@
 --
 -- If you want it to list hidden files and directories, then remove the `-h`
 -- part at the end of the `/a:` flags in the environment variables.
+--
+-- The fzf.auto_config_icons setting controls whether fzf.lua automatically
+-- adjusts the dirx and fzf environment variables for the current value of the
+-- matchicons.enable setting (from the matchicons.lua script in the clink-gizmos
+-- repo).
 --
 -- DIRX is available at https://github.com/chrisant996/dirx
 -- Clink is available at https://github.com/chrisant996/clink
@@ -189,6 +199,13 @@ fzf are initially not enabled.  Set this to true to enable the default key
 bindings for fzf, or add bindings manually to your .inputrc file.
 
 Changing this takes effect for the next Clink session.]])
+
+maybe_add('fzf.auto_config_icons', true,
+          'Automatically configure match icons',
+[[When enabled, it automatically adjusts DIRX and FZF environment variables
+based on the matchicons.enable setting from the matchicons.lua script from the
+clink-gizmos repo.  This helps with automatically setting up fzf to use match
+icons or not.]])
 
 --------------------------------------------------------------------------------
 -- Helpers.
@@ -1020,6 +1037,67 @@ local function create_generator()
 end
 
 --------------------------------------------------------------------------------
+-- Automatically dirx and fzf for match icons.
+
+local function escape_pattern(pattern)
+    local escaped = pattern:gsub("([%-^$()[%]*+?])", "%%%1")
+    return escaped
+end
+
+local function escape_percents(pattern)
+    local escaped = pattern:gsub("%%", "%%%%")
+    return escaped
+end
+
+local function augment_envvar(name, enable, enable_str, disable_str)
+    local old = os.getenv(name) or ""
+    local new = old
+    local is_enabled = old:find(enable_str, 1, true--[[plain]])
+
+    if enable then
+        if not is_enabled then
+            if disable_str and disable_str ~= "" then
+                new = old:gsub(escape_pattern(disable_str), escape_percents(enable_str))
+            else
+                local first, last = old:match("^(.-)( %-%- .*)$")
+                if first and last then
+                    new = first.." "..enable_str.." "..last
+                else
+                    new = old.." "..enable_str
+                end
+            end
+        end
+    else
+        if is_enabled then
+            if disable_str and disable_str ~= "" then
+                new = old:gsub(escape_pattern(enable_str), escape_percents(disable_str))
+            else
+                new = old:gsub(escape_pattern(enable_str), "")
+            end
+        end
+    end
+
+    new = new:gsub("  +", " ")
+
+    if new ~= old then
+        os.setenv(name, new)
+    end
+end
+
+local function apply_use_icons()
+    local useicons = settings.get("matchicons.enable")
+    if useicons ~= nil then
+        augment_envvar("DIRXCMD", useicons, "--icons", "")
+        augment_envvar("FZF_CTRL_T_COMMAND", useicons, "--icons=always --pad-icons=1", "")
+        augment_envvar("FZF_ALT_C_COMMAND", useicons, "--icons=always --pad-icons=1", "")
+        augment_envvar("FZF_COMPLETION_OPTS", useicons, "{2..}", "{}")
+        augment_envvar("FZF_CTRL_T_OPTS", useicons, "{2..}", "{}")
+        augment_envvar("FZF_ALT_C_OPTS", useicons, "{2..}", "{}")
+        os.setenv("FZF_ICON_WIDTH", useicons and "2" or "")
+    end
+end
+
+--------------------------------------------------------------------------------
 -- Argmatcher helpers (based on modules\arghelper.lua from
 -- https://github.com/vladimir-kotikov/clink-completions).
 
@@ -1532,5 +1610,12 @@ clink.onbeginedit(function ()
 
     -- Reset the fzf completion hook.
     fzf_complete_intercept = false
+
+    -- Dynamically set up dirx and fzf to show file icons or not, per the
+    -- matchicons.enable setting from the matchicons.lua script in the
+    -- clink-gizmos repo.
+    if settings.get('fzf.auto_config_icons') then
+        apply_use_icons()
+    end
 end)
 
