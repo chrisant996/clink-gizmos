@@ -1093,6 +1093,7 @@ local function apply_use_icons()
         augment_envvar("FZF_COMPLETION_OPTS", useicons, "{2..}", "{}")
         augment_envvar("FZF_CTRL_T_OPTS", useicons, "{2..}", "{}")
         augment_envvar("FZF_ALT_C_OPTS", useicons, "{2..}", "{}")
+        augment_envvar("FZF_DEFAULT_OPTS", useicons, "{2..}", "{}")
         os.setenv("FZF_ICON_WIDTH", useicons and "2" or "")
     end
 end
