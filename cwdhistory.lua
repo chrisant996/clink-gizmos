@@ -525,18 +525,28 @@ end
 
 --------------------------------------------------------------------------------
 clink.onprovideline(function ()
-    if restore_dir then
-        local dir = restore_dir
-        local drive = need_cd_drive(dir)
-        restore_dir = nil
-        -- Ideally this could use CD /D, but that only works if command
-        -- extensions are enabled.
-        if drive then
-            return "  " .. drive .. " & cd " .. dir
-        else
-            return "  cd " .. dir
-        end
+    if not restore_dir then
+        return
     end
+
+    local dir = restore_dir
+    restore_dir = nil
+
+    if not os.isdir(dir) then
+        print("cwdhistory: Unable to restore '" .. dir .. "'.")
+        return
+    end
+
+    local command = "cd " .. dir
+
+    -- Ideally this could use CD /D, but that only works if command
+    -- extensions are enabled.
+    local drive = need_cd_drive(dir)
+    if drive then
+        command = drive .. " & " .. command
+    end
+
+    return "  " .. command
 end)
 
 --------------------------------------------------------------------------------
